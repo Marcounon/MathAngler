@@ -75,11 +75,18 @@
     <div id="stats">
       <div><span>Score</span><b id="oScore">0</b></div>
       <div><span>Best</span><b id="oBest">0</b></div>
-      <div><span>Eaten</span><b id="oEaten">0</b></div>
+      <div><span>Correct</span><b id="oEaten">0</b></div>
+      <div id="oBonusBox"><span>Heart bonus</span><b id="oBonus">0</b></div>
       <div><span>Best streak</span><b id="oStreak">0</b></div>
       <div><span>Grew into</span><b id="oSize">Tiny Fry</b></div>
     </div>
     <div id="practice"></div>
+    <div id="nameRow">
+      <label for="nameInput">Record your score:</label>
+      <input id="nameInput" type="text" maxlength="12" placeholder="Your name" autocomplete="off" autocapitalize="words" spellcheck="false">
+      <button id="saveBtn" class="chip wide">Save</button>
+    </div>
+    <div id="board"></div>
     <div class="overBtns">
       <button id="againBtn" class="big">Play again</button>
       <button id="menuBtn" class="chip wide">Change tables</button>

@@ -35,7 +35,10 @@ Open the project in Android Studio and press Run, or from a terminal:
 ./gradlew assembleDebug
 ```
 
-The APK lands in `app/build/outputs/apk/debug/`. Each push also builds an APK
+The APK lands in `app/build/outputs/apk/debug/`. A dive is won by getting 20 answers right; winners can record their name and
+score on a top-10 board stored on the device.
+
+Each push also builds an APK
 in GitHub Actions (download it from the run's **Artifacts**).
 
 For quick iteration you can open `app/src/main/assets/index.html` directly in

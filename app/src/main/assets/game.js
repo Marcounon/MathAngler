@@ -22,13 +22,14 @@ const TIME_LIMIT = 5;           // seconds to answer before the creature gets aw
 const MAX_HEARTS = 5;
 const START_HEARTS = 3;
 const BOSS_EVERY = 10;
+const WIN_AT = 20;               // correct answers needed to win a dive
 const LEVELS = [
   { name: 'Tiny Fry', at: 0 },
-  { name: 'Little Lurker', at: 6 },
-  { name: 'Glow Hunter', at: 14 },
-  { name: 'Deep Stalker', at: 26 },
-  { name: 'Abyss Terror', at: 42 },
-  { name: 'LEVIATHAN', at: 62 }
+  { name: 'Little Lurker', at: 4 },
+  { name: 'Glow Hunter', at: 9 },
+  { name: 'Deep Stalker', at: 16 },
+  { name: 'Abyss Terror', at: 25 },
+  { name: 'LEVIATHAN', at: 36 }
 ];
 // water colours per depth zone (top, bottom) — it gets darker as you grow and dive
 const ZONES = [
@@ -129,7 +130,7 @@ const angler = { x: 0, y: 0, R: 30, ox: 0, mouth: 0.15, hurt: 0, pulse: 0 };
 
 function newGame() {
   return {
-    score: 0, hearts: START_HEARTS, combo: 0, bestCombo: 0, eaten: 0, growth: 0, level: 0, maxLevel: 0,
+    score: 0, correct: 0, hearts: START_HEARTS, combo: 0, bestCombo: 0, eaten: 0, growth: 0, level: 0, maxLevel: 0,
     asked: 0, encounters: 0, phase: 'ask', timeLeft: TIME_LIMIT, lastTick: 9,
     q: null, prey: null, res: null, retry: [], missed: {}, lastKey: ''
   };
@@ -212,7 +213,7 @@ function hit(i) {
   const p = g.prey, frac = clamp(g.timeLeft / TIME_LIMIT, 0, 1), used = TIME_LIMIT - g.timeLeft;
   const mult = 1 + Math.min(g.combo, 10) * 0.1;
   let pts = Math.round((50 + 150 * frac) * mult);
-  g.combo++; g.bestCombo = Math.max(g.bestCombo, g.combo);
+  g.combo++; g.correct++; g.bestCombo = Math.max(g.bestCombo, g.combo);
   markButtons(i);
   const label = used < 1.5 ? 'LIGHTNING!' : used < 3 ? 'FAST!' : 'Yum!';
   const lunge = Math.max(0, p.x - p.r * 0.6 - mouthX());
@@ -339,7 +340,8 @@ function update(dt) {
   }
 }
 function endResolve() {
-  if (g.hearts <= 0) return gameOver();
+  if (g.hearts <= 0) return gameOver(false);
+  if (g.correct >= WIN_AT) return gameOver(true);
   const p = g.prey;
   if (p.boss && !p.gone && p.hp > 0) { p.scale = 1; askQuestion(); }
   else spawnPrey();
@@ -695,10 +697,10 @@ let hudCache = '';
 function updateHud() {
   const next = LEVELS[g.level + 1], cur = LEVELS[g.level];
   const pct = next ? clamp((g.growth - cur.at) / (next.at - cur.at), 0, 1) * 100 : 100;
-  const key = [g.score, g.hearts, g.combo, g.level, Math.round(pct)].join('|');
+  const key = [g.score, g.hearts, g.combo, g.correct, g.level, Math.round(pct)].join('|');
   if (key === hudCache) return; hudCache = key;
   $('score').textContent = g.score;
-  $('combo').textContent = g.combo >= 2 ? 'Streak x' + g.combo : '';
+  $('combo').textContent = g.correct + '/' + WIN_AT + (g.combo >= 2 ? '  \u00b7  Streak x' + g.combo : '');
   $('levelName').textContent = cur.name;
   $('sizeFill').style.width = pct + '%';
   let h = '';
@@ -721,18 +723,55 @@ function startGame() {
   g = newGame(); hudCache = ''; particles = []; floaters = [];
   angler.ox = 0; angler.hurt = 0;
   setMode('play'); updateHud(); spawnPrey();
-  showBanner('Eat them before they get you!');
+  showBanner('Get ' + WIN_AT + ' right to win!');
 }
-function gameOver() {
-  sfx.over();
-  if (g.score > best) { best = g.score; store.set('ma_best', best); $('overTitle').textContent = 'New best score!'; }
-  else $('overTitle').textContent = g.eaten >= 15 ? 'Great hunting!' : 'Nice try, little angler!';
-  $('oScore').textContent = g.score; $('oBest').textContent = best; $('oEaten').textContent = g.eaten;
+function gameOver(won) {
+  let bonus = 0;
+  if (won) {
+    bonus = g.hearts * 100; g.score += bonus; sfx.win();
+    burst(W / 2, H / 2, 90, ['#f9f871', '#5cf2c0', '#fff', '#ff5d8f', '#4cc9f0'], 460);
+  } else sfx.over();
+  const newBest = g.score > best;
+  if (newBest) { best = g.score; store.set('ma_best', best); }
+  $('overTitle').textContent = won ? (newBest ? 'YOU WIN! New best score!' : 'YOU WIN!') : (g.correct >= 10 ? 'So close! Try again!' : 'Nice try, little angler!');
+  $('oScore').textContent = g.score; $('oBest').textContent = best; $('oEaten').textContent = g.correct + '/' + WIN_AT;
   $('oStreak').textContent = g.bestCombo; $('oSize').textContent = LEVELS[g.maxLevel].name;
+  $('oBonus').textContent = '+' + bonus; show('oBonusBox', won);
   const m = Object.keys(g.missed).sort((a, b) => g.missed[b] - g.missed[a]).slice(0, 6);
-  $('practice').innerHTML = m.length ? 'Keep practicing: ' + m.map(k => '<i>' + k + '</i>').join('') : 'Perfect — no mistakes!';
+  $('practice').innerHTML = m.length ? 'Keep practicing: ' + m.map(k => '<i>' + k + '</i>').join('') : (won ? 'Perfect — no mistakes!' : '');
+  // only a win can be recorded on the scoreboard
+  show('nameRow', won); $('saveBtn').disabled = false; $('nameInput').disabled = false;
+  $('nameInput').value = store.get('ma_name', '');
+  renderBoard(-1);
   $('best').textContent = best;
   setMode('over');
+}
+function loadScores() {
+  const s = store.get('ma_scores', []);
+  return Array.isArray(s) ? s.filter(e => e && typeof e.score === 'number') : [];
+}
+function saveScore() {
+  if (!g || $('saveBtn').disabled) return;
+  const name = ($('nameInput').value || '').trim().slice(0, 12) || 'Angler';
+  store.set('ma_name', name);
+  const entry = { name, score: g.score, tables: tables.join(','), when: Date.now() };
+  const list = loadScores(); list.push(entry);
+  list.sort((a, b) => b.score - a.score || a.when - b.when);
+  const top = list.slice(0, 10); store.set('ma_scores', top);
+  $('saveBtn').disabled = true; $('nameInput').disabled = true; $('nameInput').blur();
+  sfx.level(); renderBoard(top.indexOf(entry));
+}
+function renderBoard(mark) {
+  const list = loadScores(), box = $('board');
+  box.innerHTML = '';
+  if (!list.length) { box.textContent = 'No winning scores recorded yet.'; return; }
+  box.appendChild(document.createTextNode('Top scores: '));
+  list.slice(0, mark >= 5 ? 10 : 5).forEach((e, i) => {
+    const el = document.createElement('i');
+    el.textContent = (i + 1) + '. ' + e.name + '  ' + e.score;
+    if (i === mark) el.className = 'me';
+    box.appendChild(el);
+  });
 }
 function buildMenu() {
   const box = $('tables'); box.innerHTML = '';
@@ -761,6 +800,8 @@ function refreshMenu() {
 ansBtns.forEach((btn, i) => btn.addEventListener('pointerdown', e => { e.preventDefault(); answer(i); }));
 $('playBtn').onclick = startGame;
 $('againBtn').onclick = startGame;
+$('saveBtn').onclick = () => { initAudio(); saveScore(); };
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveScore(); });
 $('menuBtn').onclick = () => { setMode('menu'); refreshMenu(); };
 $('pauseBtn').onclick = () => { if (mode === 'play') setMode('paused'); };
 $('resumeBtn').onclick = () => setMode('play');
