@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MathAngler</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- In-game HUD -->
+<div id="hud" class="hidden">
+  <div id="hudLeft">
+    <div id="hearts"></div>
+    <div id="sizeBox">
+      <div id="levelName">Tiny Fry</div>
+      <div id="sizeBar"><div id="sizeFill"></div></div>
+    </div>
+  </div>
+  <div id="question"></div>
+  <div id="hudRight">
+    <div id="scoreBox">
+      <div id="score">0</div>
+      <div id="combo"></div>
+    </div>
+    <button id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
+  </div>
+</div>
+<div id="timer" class="hidden"><div id="timerFill"></div></div>
+<div id="banner"></div>
+<div id="answers" class="hidden">
+  <button class="ans"></button>
+  <button class="ans"></button>
+  <button class="ans"></button>
+  <button class="ans"></button>
+</div>
+
+<!-- Main menu -->
+<div id="menu">
+  <div id="titleBox">
+    <h1>Math<span>Angler</span></h1>
+    <p>Eat fish. Answer fast. Grow HUGE!</p>
+  </div>
+  <div id="menuPanel" class="panel">
+    <div class="panelHead">
+      <h2>Pick your times tables</h2>
+      <div class="chips">
+        <button id="allBtn" class="chip">All</button>
+        <button id="noneBtn" class="chip">Clear</button>
+      </div>
+    </div>
+    <div id="tables"></div>
+    <div class="menuFoot">
+      <div id="bestBox">Best: <b id="best">0</b></div>
+      <button id="playBtn" class="big">DIVE IN!</button>
+      <button id="soundBtn" class="chip">Sound: On</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="overlay hidden">
+  <div class="panel small">
+    <h2>Paused</h2>
+    <button id="resumeBtn" class="big">Keep hunting</button>
+    <button id="quitBtn" class="chip wide">Quit to menu</button>
+  </div>
+</div>
+
+<!-- Game over -->
+<div id="over" class="overlay hidden">
+  <div class="panel">
+    <h2 id="overTitle">Great hunting!</h2>
+    <div id="stats">
+      <div><span>Score</span><b id="oScore">0</b></div>
+      <div><span>Best</span><b id="oBest">0</b></div>
+      <div><span>Eaten</span><b id="oEaten">0</b></div>
+      <div><span>Best streak</span><b id="oStreak">0</b></div>
+      <div><span>Grew into</span><b id="oSize">Tiny Fry</b></div>
+    </div>
+    <div id="practice"></div>
+    <div class="overBtns">
+      <button id="againBtn" class="big">Play again</button>
+      <button id="menuBtn" class="chip wide">Change tables</button>
+    </div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
