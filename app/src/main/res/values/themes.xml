@@ -1,0 +1,10 @@
+<resources>
+    <color name="deep_sea">#031330</color>
+    <color name="icon_bg">#0B4A8F</color>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/deep_sea</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">@color/deep_sea</item>
+        <item name="android:navigationBarColor">@color/deep_sea</item>
+    </style>
+</resources>
