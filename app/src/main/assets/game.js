@@ -190,7 +190,7 @@ function spawnPrey() {
   };
   askQuestion();
 }
-const midY = () => (mode === 'menu') ? (W > H ? H * 0.6 : H * 0.3) : lerp(84, H - 92, 0.5);
+const midY = () => (mode === 'menu') ? (W > H ? H * 0.6 : H * 0.3) : lerp(84, H - (($('answers').offsetHeight || 80) + 12), 0.5);
 const anglerHomeX = () => (mode === 'menu') ? (W > H ? W * 0.22 : W * 0.5) : W * 0.16 + angler.R * 0.5;
 const targetR = () => U * (24 + 36 * (1 - Math.exp(-(g ? g.growth : 8) / 28)));
 const mouthX = () => angler.x + angler.ox + angler.R * 1.05;
