@@ -18,7 +18,14 @@ const store = {
 };
 
 // ---------------------------------------------------------------- config
-const TIME_LIMIT = 5;           // seconds to answer before the creature gets away / attacks
+// difficulty = how long you get to answer before the creature gets away / attacks
+const DIFFS = [
+  { id: 'easy', name: 'Easy', time: 8, mult: 1 },
+  { id: 'medium', name: 'Medium', time: 5, mult: 1.5 },
+  { id: 'hard', name: 'Hard', time: 3.5, mult: 2 },
+  { id: 'extra', name: 'Extra Hard', time: 2.5, mult: 3 }
+];
+let diff = DIFFS[1], TIME_LIMIT = diff.time;
 const MAX_HEARTS = 5;
 const START_HEARTS = 3;
 const BOSS_EVERY = 10;
@@ -123,6 +130,8 @@ const sfx = {
 // ---------------------------------------------------------------- state
 let mode = 'menu';              // menu | play | paused | over
 let tables = store.get('ma_tables', [2, 3, 4, 5]).filter(n => n >= 1 && n <= 12);
+diff = DIFFS.find(d => d.id === store.get('ma_diff', 'medium')) || DIFFS[1]; TIME_LIMIT = diff.time;
+const dangerTime = () => Math.min(2, TIME_LIMIT * 0.4);
 let best = store.get('ma_best', 0);
 let g = null;                   // current game
 let shake = 0, flash = 0, zoneF = 1.4;
@@ -210,17 +219,17 @@ function markButtons(chosen) {
   });
 }
 function hit(i) {
-  const p = g.prey, frac = clamp(g.timeLeft / TIME_LIMIT, 0, 1), used = TIME_LIMIT - g.timeLeft;
+  const p = g.prey, frac = clamp(g.timeLeft / TIME_LIMIT, 0, 1);
   const mult = 1 + Math.min(g.combo, 10) * 0.1;
-  let pts = Math.round((50 + 150 * frac) * mult);
+  let pts = Math.round((50 + 150 * frac) * mult * diff.mult);
   g.combo++; g.correct++; g.bestCombo = Math.max(g.bestCombo, g.combo);
   markButtons(i);
-  const label = used < 1.5 ? 'LIGHTNING!' : used < 3 ? 'FAST!' : 'Yum!';
+  const label = frac > 0.7 ? 'LIGHTNING!' : frac > 0.4 ? 'FAST!' : 'Yum!';
   const lunge = Math.max(0, p.x - p.r * 0.6 - mouthX());
   if (p.hp > 1) {
     p.hp--; g.phase = 'resolve'; g.res = { kind: 'bossHit', t: 0, dur: 0.8, lunge };
   } else if (p.boss) {
-    p.hp = 0; pts += 500; g.phase = 'resolve'; g.res = { kind: 'bossDie', t: 0, dur: 1.3, lunge };
+    p.hp = 0; pts += Math.round(500 * diff.mult); g.phase = 'resolve'; g.res = { kind: 'bossDie', t: 0, dur: 1.3, lunge };
   } else {
     g.phase = 'resolve'; g.res = { kind: 'eat', t: 0, dur: 0.75, lunge };
   }
@@ -278,9 +287,9 @@ function update(dt) {
     p.dir = -1;
     angler.ox += (0 - angler.ox) * Math.min(1, dt * 8);
     angler.mouth += ((0.14 + prog * 0.22 + Math.sin(time * 3) * 0.05) - angler.mouth) * Math.min(1, dt * 10);
-    if (g.timeLeft <= 2) {
+    if (g.timeLeft <= dangerTime()) {
       $('timer').classList.add('danger');
-      const tk = Math.ceil(g.timeLeft * 2);
+      const tk = Math.ceil(g.timeLeft / dangerTime() * 4);
       if (tk < g.lastTick) { g.lastTick = tk; sfx.tick(); }
     }
     if (g.timeLeft <= 0) miss('timeout', -1);
@@ -308,7 +317,7 @@ function update(dt) {
           } else {
             p.gone = true; g.eaten++; shake = 0.5; flash = 0.5; sfx.win();
             burst(p.x, p.y, 80, ['#ff5d8f', '#f9f871', '#fff', '#c77dff', '#5cf2c0'], 420); bubbleBurst(p.x, p.y, 30);
-            showBanner('Squid defeated! +500');
+            showBanner('Squid defeated! +' + Math.round(500 * diff.mult));
             if (g.hearts < MAX_HEARTS) g.hearts++;
           }
           changeGrowth(r.grow); updateHud();
@@ -681,8 +690,8 @@ function draw() {
   ctx.globalAlpha = 1;
   ctx.restore();
   // danger vignette as the timer runs out
-  if (mode === 'play' && g.phase === 'ask' && g.timeLeft < 2) {
-    const a = (1 - g.timeLeft / 2) * (0.3 + 0.15 * Math.sin(time * 14));
+  if (mode === 'play' && g.phase === 'ask' && g.timeLeft < dangerTime()) {
+    const a = (1 - g.timeLeft / dangerTime()) * (0.3 + 0.15 * Math.sin(time * 14));
     const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.7);
     vg.addColorStop(0, 'rgba(255,0,0,0)'); vg.addColorStop(1, 'rgba(255,0,0,' + a + ')');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
@@ -728,7 +737,7 @@ function startGame() {
 function gameOver(won) {
   let bonus = 0;
   if (won) {
-    bonus = g.hearts * 100; g.score += bonus; sfx.win();
+    bonus = Math.round(g.hearts * 100 * diff.mult); g.score += bonus; sfx.win();
     burst(W / 2, H / 2, 90, ['#f9f871', '#5cf2c0', '#fff', '#ff5d8f', '#4cc9f0'], 460);
   } else sfx.over();
   const newBest = g.score > best;
@@ -736,6 +745,7 @@ function gameOver(won) {
   $('overTitle').textContent = won ? (newBest ? 'YOU WIN! New best score!' : 'YOU WIN!') : (g.correct >= 10 ? 'So close! Try again!' : 'Nice try, little angler!');
   $('oScore').textContent = g.score; $('oBest').textContent = best; $('oEaten').textContent = g.correct + '/' + WIN_AT;
   $('oStreak').textContent = g.bestCombo; $('oSize').textContent = LEVELS[g.maxLevel].name;
+  $('oDiff').textContent = diff.name + ' speed \u00b7 ' + diff.time + 's per question';
   $('oBonus').textContent = '+' + bonus; show('oBonusBox', won);
   const m = Object.keys(g.missed).sort((a, b) => g.missed[b] - g.missed[a]).slice(0, 6);
   $('practice').innerHTML = m.length ? 'Keep practicing: ' + m.map(k => '<i>' + k + '</i>').join('') : (won ? 'Perfect — no mistakes!' : '');
@@ -754,7 +764,7 @@ function saveScore() {
   if (!g || $('saveBtn').disabled) return;
   const name = ($('nameInput').value || '').trim().slice(0, 12) || 'Angler';
   store.set('ma_name', name);
-  const entry = { name, score: g.score, tables: tables.join(','), when: Date.now() };
+  const entry = { name, score: g.score, tables: tables.join(','), diff: diff.name, when: Date.now() };
   const list = loadScores(); list.push(entry);
   list.sort((a, b) => b.score - a.score || a.when - b.when);
   const top = list.slice(0, 10); store.set('ma_scores', top);
@@ -768,7 +778,7 @@ function renderBoard(mark) {
   box.appendChild(document.createTextNode('Top scores: '));
   list.slice(0, mark >= 5 ? 10 : 5).forEach((e, i) => {
     const el = document.createElement('i');
-    el.textContent = (i + 1) + '. ' + e.name + '  ' + e.score;
+    el.textContent = (i + 1) + '. ' + e.name + '  ' + e.score + (e.diff ? '  (' + e.diff + ')' : '');
     if (i === mark) el.className = 'me';
     box.appendChild(el);
   });
@@ -788,6 +798,15 @@ function buildMenu() {
   }
   refreshMenu();
 }
+function buildDiffs() {
+  const box = $('diffs');
+  DIFFS.forEach(d => {
+    const b = document.createElement('button');
+    b.className = 'dif'; b.innerHTML = d.name + '<small>' + d.time + 's \u00b7 x' + d.mult + ' pts</small>';
+    b.onclick = () => { initAudio(); sfx.tap(); diff = d; TIME_LIMIT = d.time; store.set('ma_diff', d.id); refreshMenu(); };
+    box.appendChild(b);
+  });
+}
 function saveTables() { tables.sort((a, b) => a - b); store.set('ma_tables', tables); refreshMenu(); }
 function refreshMenu() {
   Array.from($('tables').children).forEach((b, i) => b.classList.toggle('on', tables.includes(i + 1)));
@@ -795,6 +814,7 @@ function refreshMenu() {
   $('playBtn').textContent = tables.length ? 'DIVE IN!' : 'Pick a table';
   $('best').textContent = best;
   $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'On' : 'Off');
+  Array.from($('diffs').children).forEach((b, i) => b.classList.toggle('on', DIFFS[i] === diff));
 }
 
 ansBtns.forEach((btn, i) => btn.addEventListener('pointerdown', e => { e.preventDefault(); answer(i); }));
@@ -841,7 +861,7 @@ function timerStyle() {
   return 'transform:scaleX(' + f + ');background:' + c;
 }
 
-resize(); buildMenu(); setMode('menu');
+resize(); buildDiffs(); buildMenu(); setMode('menu');
 requestAnimationFrame(frame);
 
 // test hook (harmless in production)

@@ -7,7 +7,9 @@ before something nastier gets *you*.
 ## How it plays
 
 - **Pick your tables** – choose any mix of the 1–12 times tables on the menu.
-- **5 seconds per question** – a creature swims at you carrying a question.
+- **Pick a speed** – Easy (8s), Medium (5s), Hard (3.5s) or Extra Hard (2.5s)
+  per question; harder speeds multiply your points.
+- **Beat the timer** – a creature swims at you carrying a question.
   Tap the right answer bubble to lunge and eat it.
 - **Faster = more points and more growth** – quick answers score up to 4x a
   slow one, build a streak multiplier, and make your angler grow faster
