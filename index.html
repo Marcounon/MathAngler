@@ -35,6 +35,21 @@
   <button class="ans"></button>
   <button class="ans"></button>
 </div>
+<div id="keypad" class="hidden">
+  <div id="typed" class="empty">?</div>
+  <button data-k="1">1</button>
+  <button data-k="2">2</button>
+  <button data-k="3">3</button>
+  <button data-k="4">4</button>
+  <button data-k="5">5</button>
+  <button data-k="6">6</button>
+  <button data-k="7">7</button>
+  <button data-k="8">8</button>
+  <button data-k="9">9</button>
+  <button data-k="0">0</button>
+  <button data-k="back" class="kBack" aria-label="Delete">&#9003;</button>
+  <button data-k="ok" class="kOk">OK</button>
+</div>
 
 <!-- Main menu -->
 <div id="menu">
@@ -52,6 +67,7 @@
     </div>
     <div id="tables"></div>
     <div id="diffRow"><span>Speed</span><div id="diffs"></div></div>
+    <div id="modeRow"><span>Answer</span><div id="modes"></div></div>
     <div class="menuFoot">
       <div id="bestBox">Best: <b id="best">0</b></div>
       <button id="playBtn" class="big">DIVE IN!</button>
