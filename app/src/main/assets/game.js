@@ -25,7 +25,12 @@ const DIFFS = [
   { id: 'hard', name: 'Hard', time: 3.5, mult: 2 },
   { id: 'extra', name: 'Extra Hard', time: 2.5, mult: 3 }
 ];
-let diff = DIFFS[1], TIME_LIMIT = diff.time;
+// answer mode: tap one of four bubbles, or type the answer on a number pad (a bit more time, more points)
+const MODES = [
+  { id: 'choice', name: 'Multiple choice', note: 'tap a bubble', extra: 0, mult: 1 },
+  { id: 'type', name: 'Type it', note: '+1s \u00b7 x1.5 pts', extra: 1, mult: 1.5 }
+];
+let diff = DIFFS[1], ansMode = MODES[0], TIME_LIMIT = diff.time;
 const MAX_HEARTS = 5;
 const START_HEARTS = 3;
 const BOSS_EVERY = 10;
@@ -130,7 +135,11 @@ const sfx = {
 // ---------------------------------------------------------------- state
 let mode = 'menu';              // menu | play | paused | over
 let tables = store.get('ma_tables', [2, 3, 4, 5]).filter(n => n >= 1 && n <= 12);
-diff = DIFFS.find(d => d.id === store.get('ma_diff', 'medium')) || DIFFS[1]; TIME_LIMIT = diff.time;
+diff = DIFFS.find(d => d.id === store.get('ma_diff', 'medium')) || DIFFS[1];
+ansMode = MODES.find(m => m.id === store.get('ma_mode', 'choice')) || MODES[0];
+const applyTime = () => { TIME_LIMIT = diff.time + ansMode.extra; };
+const ptsMult = () => diff.mult * ansMode.mult;
+applyTime();
 const dangerTime = () => Math.min(2, TIME_LIMIT * 0.4);
 let best = store.get('ma_best', 0);
 let g = null;                   // current game
@@ -175,6 +184,7 @@ function askQuestion() {
   qEl.classList.remove('reveal', 'pop'); void qEl.offsetWidth; qEl.classList.add('pop');
   ansBtns.forEach((btn, i) => { btn.textContent = g.q.choices[i]; btn.className = 'ans'; });
   $('timer').classList.remove('danger');
+  typed = ''; showTyped('');
 }
 
 // ---------------------------------------------------------------- creatures
@@ -200,7 +210,7 @@ function spawnPrey() {
   };
   askQuestion();
 }
-const midY = () => (mode === 'menu') ? (W > H ? H * 0.6 : H * 0.3) : lerp(84, H - (($('answers').offsetHeight || 80) + 12), 0.5);
+const midY = () => (mode === 'menu') ? (W > H ? H * 0.6 : H * 0.3) : lerp(84, H - (($('answers').offsetHeight || $('keypad').offsetHeight || 80) + 12), 0.5);
 const anglerHomeX = () => (mode === 'menu') ? (W > H ? W * 0.22 : W * 0.5) : W * 0.16 + angler.R * 0.5;
 const targetR = () => U * (24 + 36 * (1 - Math.exp(-(g ? g.growth : 8) / 28)));
 const mouthX = () => angler.x + angler.ox + angler.R * 1.05;
@@ -210,6 +220,25 @@ function answer(i) {
   if (mode !== 'play' || g.phase !== 'ask') return;
   initAudio();
   if (g.q.choices[i] === g.q.ans) hit(i); else miss('wrong', i);
+}
+// ---- typed answers (number pad)
+let typed = '';
+function showTyped(cls) {
+  const el = $('typed'); el.textContent = typed || '?'; el.className = cls + (typed ? '' : ' empty');
+}
+function pressKey(k) {
+  if (mode !== 'play' || g.phase !== 'ask' || ansMode.id !== 'type') return;
+  initAudio();
+  if (k === 'back') { typed = typed.slice(0, -1); showTyped(''); return; }
+  if (k === 'ok') { if (typed) submitTyped(); return; }
+  if (typed.length >= 3) return;
+  typed += k; sfx.tap(); showTyped('');
+  // as soon as you've typed as many digits as the answer has, it's checked
+  if (typed.length >= String(g.q.ans).length) submitTyped();
+}
+function submitTyped() {
+  if (Number(typed) === g.q.ans) { showTyped('good'); hit(-1); }
+  else { showTyped('bad'); miss('wrong', -1); }
 }
 function markButtons(chosen) {
   ansBtns.forEach((btn, i) => {
@@ -221,7 +250,7 @@ function markButtons(chosen) {
 function hit(i) {
   const p = g.prey, frac = clamp(g.timeLeft / TIME_LIMIT, 0, 1);
   const mult = 1 + Math.min(g.combo, 10) * 0.1;
-  let pts = Math.round((50 + 150 * frac) * mult * diff.mult);
+  let pts = Math.round((50 + 150 * frac) * mult * ptsMult());
   g.combo++; g.correct++; g.bestCombo = Math.max(g.bestCombo, g.combo);
   markButtons(i);
   const label = frac > 0.7 ? 'LIGHTNING!' : frac > 0.4 ? 'FAST!' : 'Yum!';
@@ -229,7 +258,7 @@ function hit(i) {
   if (p.hp > 1) {
     p.hp--; g.phase = 'resolve'; g.res = { kind: 'bossHit', t: 0, dur: 0.8, lunge };
   } else if (p.boss) {
-    p.hp = 0; pts += Math.round(500 * diff.mult); g.phase = 'resolve'; g.res = { kind: 'bossDie', t: 0, dur: 1.3, lunge };
+    p.hp = 0; pts += Math.round(500 * ptsMult()); g.phase = 'resolve'; g.res = { kind: 'bossDie', t: 0, dur: 1.3, lunge };
   } else {
     g.phase = 'resolve'; g.res = { kind: 'eat', t: 0, dur: 0.75, lunge };
   }
@@ -317,7 +346,7 @@ function update(dt) {
           } else {
             p.gone = true; g.eaten++; shake = 0.5; flash = 0.5; sfx.win();
             burst(p.x, p.y, 80, ['#ff5d8f', '#f9f871', '#fff', '#c77dff', '#5cf2c0'], 420); bubbleBurst(p.x, p.y, 30);
-            showBanner('Squid defeated! +' + Math.round(500 * diff.mult));
+            showBanner('Squid defeated! +' + Math.round(500 * ptsMult()));
             if (g.hearts < MAX_HEARTS) g.hearts++;
           }
           changeGrowth(r.grow); updateHud();
@@ -724,7 +753,8 @@ function setMode(m) {
   mode = m;
   show('menu', m === 'menu'); show('pause', m === 'paused'); show('over', m === 'over');
   const playing = m === 'play' || m === 'paused';
-  show('hud', playing); show('timer', playing); show('answers', playing);
+  show('hud', playing); show('timer', playing);
+  show('answers', playing && ansMode.id === 'choice'); show('keypad', playing && ansMode.id === 'type');
 }
 function startGame() {
   if (!tables.length) return;
@@ -737,7 +767,7 @@ function startGame() {
 function gameOver(won) {
   let bonus = 0;
   if (won) {
-    bonus = Math.round(g.hearts * 100 * diff.mult); g.score += bonus; sfx.win();
+    bonus = Math.round(g.hearts * 100 * ptsMult()); g.score += bonus; sfx.win();
     burst(W / 2, H / 2, 90, ['#f9f871', '#5cf2c0', '#fff', '#ff5d8f', '#4cc9f0'], 460);
   } else sfx.over();
   const newBest = g.score > best;
@@ -745,7 +775,7 @@ function gameOver(won) {
   $('overTitle').textContent = won ? (newBest ? 'YOU WIN! New best score!' : 'YOU WIN!') : (g.correct >= 10 ? 'So close! Try again!' : 'Nice try, little angler!');
   $('oScore').textContent = g.score; $('oBest').textContent = best; $('oEaten').textContent = g.correct + '/' + WIN_AT;
   $('oStreak').textContent = g.bestCombo; $('oSize').textContent = LEVELS[g.maxLevel].name;
-  $('oDiff').textContent = diff.name + ' speed \u00b7 ' + diff.time + 's per question';
+  $('oDiff').textContent = diff.name + ' speed \u00b7 ' + TIME_LIMIT + 's per question \u00b7 ' + ansMode.name;
   $('oBonus').textContent = '+' + bonus; show('oBonusBox', won);
   const m = Object.keys(g.missed).sort((a, b) => g.missed[b] - g.missed[a]).slice(0, 6);
   $('practice').innerHTML = m.length ? 'Keep practicing: ' + m.map(k => '<i>' + k + '</i>').join('') : (won ? 'Perfect — no mistakes!' : '');
@@ -764,7 +794,7 @@ function saveScore() {
   if (!g || $('saveBtn').disabled) return;
   const name = ($('nameInput').value || '').trim().slice(0, 12) || 'Angler';
   store.set('ma_name', name);
-  const entry = { name, score: g.score, tables: tables.join(','), diff: diff.name, when: Date.now() };
+  const entry = { name, score: g.score, tables: tables.join(','), diff: diff.name + (ansMode.id === 'type' ? ', typed' : ''), when: Date.now() };
   const list = loadScores(); list.push(entry);
   list.sort((a, b) => b.score - a.score || a.when - b.when);
   const top = list.slice(0, 10); store.set('ma_scores', top);
@@ -803,8 +833,14 @@ function buildDiffs() {
   DIFFS.forEach(d => {
     const b = document.createElement('button');
     b.className = 'dif'; b.innerHTML = d.name + '<small>' + d.time + 's \u00b7 x' + d.mult + ' pts</small>';
-    b.onclick = () => { initAudio(); sfx.tap(); diff = d; TIME_LIMIT = d.time; store.set('ma_diff', d.id); refreshMenu(); };
+    b.onclick = () => { initAudio(); sfx.tap(); diff = d; applyTime(); store.set('ma_diff', d.id); refreshMenu(); };
     box.appendChild(b);
+  });
+  MODES.forEach(m => {
+    const b = document.createElement('button');
+    b.className = 'dif'; b.innerHTML = m.name + '<small>' + m.note + '</small>';
+    b.onclick = () => { initAudio(); sfx.tap(); ansMode = m; applyTime(); store.set('ma_mode', m.id); refreshMenu(); };
+    $('modes').appendChild(b);
   });
 }
 function saveTables() { tables.sort((a, b) => a - b); store.set('ma_tables', tables); refreshMenu(); }
@@ -815,6 +851,7 @@ function refreshMenu() {
   $('best').textContent = best;
   $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'On' : 'Off');
   Array.from($('diffs').children).forEach((b, i) => b.classList.toggle('on', DIFFS[i] === diff));
+  Array.from($('modes').children).forEach((b, i) => b.classList.toggle('on', MODES[i] === ansMode));
 }
 
 ansBtns.forEach((btn, i) => btn.addEventListener('pointerdown', e => { e.preventDefault(); answer(i); }));
@@ -829,7 +866,15 @@ $('quitBtn').onclick = () => { setMode('menu'); refreshMenu(); };
 $('allBtn').onclick = () => { tables = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; saveTables(); };
 $('noneBtn').onclick = () => { tables = []; saveTables(); };
 $('soundBtn').onclick = () => { soundOn = !soundOn; store.set('ma_sound', soundOn); initAudio(); sfx.tap(); refreshMenu(); };
-window.addEventListener('keydown', e => { if (e.key >= '1' && e.key <= '4') answer(Number(e.key) - 1); });
+document.querySelectorAll('#keypad button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); pressKey(b.dataset.k); }));
+window.addEventListener('keydown', e => {
+  if (mode !== 'play') return;
+  if (ansMode.id === 'type') {
+    if (e.key >= '0' && e.key <= '9') pressKey(e.key);
+    else if (e.key === 'Backspace') { e.preventDefault(); pressKey('back'); }
+    else if (e.key === 'Enter') pressKey('ok');
+  } else if (e.key >= '1' && e.key <= '4') answer(Number(e.key) - 1);
+});
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setMode('paused'); });
 document.addEventListener('contextmenu', e => e.preventDefault());
@@ -865,5 +910,5 @@ resize(); buildDiffs(); buildMenu(); setMode('menu');
 requestAnimationFrame(frame);
 
 // test hook (harmless in production)
-window.__ma = { get g() { return g; }, get mode() { return mode; } };
+window.__ma = { get g() { return g; }, get mode() { return mode; }, get limit() { return TIME_LIMIT; } };
 })();

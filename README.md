@@ -9,6 +9,8 @@ before something nastier gets *you*.
 - **Pick your tables** – choose any mix of the 1–12 times tables on the menu.
 - **Pick a speed** – Easy (8s), Medium (5s), Hard (3.5s) or Extra Hard (2.5s)
   per question; harder speeds multiply your points.
+- **Pick how to answer** – multiple choice (tap one of four bubbles) or type
+  the answer on a number pad (+1 second and 1.5x points).
 - **Beat the timer** – a creature swims at you carrying a question.
   Tap the right answer bubble to lunge and eat it.
 - **Faster = more points and more growth** – quick answers score up to 4x a
